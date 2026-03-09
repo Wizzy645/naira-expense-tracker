@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            padding: 30px 20px;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+        h2 { margin-top: 0; color: #f1f5f9; font-size: 1.4em; }
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px; 
+        }
+        .container {
+            background: #1e293b; 
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); 
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 16px 0;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            box-sizing: border-box;
+            background-color: #0f172a; 
+            color: #f8fafc;
+            transition: all 0.2s ease-in-out;
+            color-scheme: dark; 
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+        button {
+            background-color: #0284c7; 
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s ease;
+        }
+        button:hover { background-color: #0369a1; }
+        .chart-container {
+            align-items: center;
+            justify-content: center;
+        }
+        .total-display {
+            color: #f8fafc; 
+            font-size: 1.8em;
+            margin-top: 0;
+            margin-bottom: 20px;
+        }
+        .over-budget { color: #ef4444; } 
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+        th {
+            background-color: #0f172a;
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        tbody tr:nth-child(even) { background-color: #1e293b; }
+        tbody tr:hover { background-color: #334155; }
+        
+        .delete-btn {
+            background-color: #ef4444;
+            padding: 6px 12px;
+            font-size: 0.85em;
+            margin: 0;
+            border-radius: 4px;
+        }
+        .delete-btn:hover { background-color: #dc2626; }
+        
+        /* NEW: Edit button styling */
+        .edit-btn {
+            background-color: #f59e0b; 
+            padding: 6px 12px;
+            font-size: 0.85em;
+            margin: 0 5px 0 0;
+            border-radius: 4px;
+        }
+        .edit-btn:hover { background-color: #d97706; }
+
+        .clear-btn {
+            background-color: #ef4444;
+            width: auto;
+            padding: 8px 16px;
+            margin: 0;
+        }
+        .clear-btn:hover { background-color: #dc2626; }
+        .export-btn {
+            background-color: #10b981; 
+            width: auto;
+            padding: 8px 16px;
+            margin: 0;
+        }
+        .export-btn:hover { background-color: #059669; }
+
+        @media (max-width: 768px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <div class="container">
+            <h2>Monthly Budget</h2>
+            <div style="display: flex; gap: 10px;">
+                <input type="number" id="budget-input" placeholder="Set Budget (₦)" min="0" step="0.01" style="margin-bottom: 0;" />
+                <button id="set-budget-btn" style="width: auto;">Set Limit</button>
+            </div>
+            <p id="budget-display" style="font-weight: 500; margin-top: 15px; color: #94a3b8;">Current Budget: Not set</p>
+        </div>
+
+        <div class="container">
+            <h2>Add Expense</h2>
+            <form id="expense-form">
+                <input type="text" id="desc" placeholder="Expense Description" required />
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="amount" placeholder="Amount (₦)" required min="0.01" step="0.01" />
+                    <input type="date" id="date" required />
+                </div>
+                <select id="category" required>
+                    <option value="" disabled selected>Select Category</option>
+                    <option value="Food">Food</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Other">Other</option>
+                </select>
+                <button type="submit" id="submit-btn">Add Expense</button>
+            </form>
+        </div>
+
+        <div class="container chart-container">
+            <h2>Spending Overview</h2>
+            <h3 id="total-spent" class="total-display">Total Spent: ₦0.00</h3>
+            <div style="width: 100%; max-width: 300px;">
+                <canvas id="expenseChart"></canvas>
+            </div>
+        </div>
+
+        <div class="container list-container">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+                <h2>Expense History</h2>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <select id="category-filter" style="width: auto; margin: 0; padding: 8px;">
+                        <option value="All">All Categories</option>
+                        <option value="Food">Food</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button id="export-btn" class="export-btn">Export CSV</button>
+                    <button id="clear-all-btn" class="clear-btn">Clear All</button>
+                </div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table id="expense-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-list-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+        let budget = parseFloat(localStorage.getItem('budget')) || 0;
+        let expenseChart;
+        
+        // NEW: Tracker for edit state
+        let editIndex = -1; 
+
+        function setBudget() {
+            const budgetVal = parseFloat(document.getElementById('budget-input').value);
+            if (!isNaN(budgetVal) && budgetVal > 0) {
+                budget = budgetVal;
+                localStorage.setItem('budget', budget);
+                document.getElementById('budget-input').value = '';
+                updateTotal(); 
+            }
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const desc = document.getElementById('desc').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const date = document.getElementById('date').value;
+            const category = document.getElementById('category').value;
+
+            const newExpense = { desc, amount, date, category };
+
+            // UPDATED: Check if we are adding new or updating existing
+            if (editIndex === -1) {
+                expenses.push(newExpense);
+            } else {
+                expenses[editIndex] = newExpense;
+                editIndex = -1; // Reset tracker
+                document.getElementById('submit-btn').innerText = 'Add Expense'; // Reset button text
+            }
+
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+            document.getElementById('expense-form').reset();
+            
+            updateChart();
+            updateExpenseList();
+            updateTotal(); 
+        }
+
+        // NEW: Edit function
+        function editExpense(index) {
+            const exp = expenses[index];
+            document.getElementById('desc').value = exp.desc;
+            document.getElementById('amount').value = exp.amount;
+            document.getElementById('date').value = exp.date;
+            document.getElementById('category').value = exp.category;
+            
+            editIndex = index;
+            document.getElementById('submit-btn').innerText = 'Update Expense';
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateChart() {
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            
+            const categoryTotals = {};
+            expenses.forEach(exp => {
+                if (categoryTotals[exp.category]) {
+                    categoryTotals[exp.category] += exp.amount;
+                } else {
+                    categoryTotals[exp.category] = exp.amount;
+                }
+            });
+
+            const labels = Object.keys(categoryTotals);
+            const data = Object.values(categoryTotals);
+
+            if (expenseChart) {
+                expenseChart.destroy();
+            }
+
+            Chart.defaults.color = '#94a3b8'; 
+
+            expenseChart = new Chart(ctx, {
+                type: 'doughnut', 
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: ['#38bdf8', '#a78bfa', '#fbbf24', '#34d399', '#f472b6'],
+                        borderColor: '#1e293b', 
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    plugins: { legend: { labels: { color: '#f8fafc' } } }
+                }
+            });
+        }
+
+        function updateExpenseList() {
+            const listBody = document.getElementById('expense-list-body');
+            const filterValue = document.getElementById('category-filter').value;
+            
+            listBody.innerHTML = ''; 
+
+            expenses.forEach((exp, index) => {
+                if (filterValue === 'All' || exp.category === filterValue) {
+                    const row = document.createElement('tr');
+                    
+                    // UPDATED: Added the Edit button before the Delete button
+                    row.innerHTML = `
+                        <td>${exp.date}</td>
+                        <td>${exp.desc}</td>
+                        <td>${exp.category}</td>
+                        <td style="font-weight: 500;">₦${exp.amount.toFixed(2)}</td>
+                        <td style="white-space: nowrap;">
+                            <button class="edit-btn" onclick="editExpense(${index})">Edit</button>
+                            <button class="delete-btn" onclick="deleteExpense(${index})">Delete</button>
+                        </td> 
+                    `;
+                    
+                    listBody.appendChild(row);
+                }
+            });
+        }
+
+        function deleteExpense(index) {
+            // Prevent deleting an item while it is currently being edited
+            if (editIndex === index) {
+                alert("You cannot delete an item while editing it.");
+                return;
+            }
+            expenses.splice(index, 1); 
+            localStorage.setItem('expenses', JSON.stringify(expenses)); 
+            
+            updateChart();
+            updateExpenseList();
+            updateTotal(); 
+        }
+
+        function updateTotal() {
+            const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+            const totalDisplay = document.getElementById('total-spent');
+            const budgetDisplay = document.getElementById('budget-display');
+            
+            totalDisplay.innerText = `Total Spent: ₦${total.toFixed(2)}`;
+            
+            if (budget > 0) {
+                budgetDisplay.innerText = `Current Budget: ₦${budget.toFixed(2)}`;
+                if (total > budget) {
+                    totalDisplay.classList.add('over-budget');
+                    totalDisplay.innerText += ' (⚠️ Over Limit!)';
+                } else {
+                    totalDisplay.classList.remove('over-budget');
+                }
+            } else {
+                budgetDisplay.innerText = `Current Budget: Not set`;
+                totalDisplay.classList.remove('over-budget');
+            }
+        }
+
+        function clearAllExpenses() {
+            if (confirm("Are you sure you want to delete all expenses? This cannot be undone.")) {
+                expenses = [];
+                localStorage.removeItem('expenses');
+                editIndex = -1; // Reset edit state just in case
+                document.getElementById('expense-form').reset();
+                document.getElementById('submit-btn').innerText = 'Add Expense';
+                
+                updateChart();
+                updateExpenseList();
+                updateTotal();
+            }
+        }
+
+        function exportToCSV() {
+            if (expenses.length === 0) {
+                alert("No expenses to export!");
+                return;
+            }
+            let csvContent = "Date,Description,Category,Amount(NGN)\n";
+            expenses.forEach(exp => {
+                let safeDesc = exp.desc.replace(/,/g, ""); 
+                csvContent += `${exp.date},${safeDesc},${exp.category},${exp.amount}\n`;
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "my_expenses.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        document.getElementById('set-budget-btn').addEventListener('click', setBudget);
+        document.getElementById('expense-form').addEventListener('submit', handleFormSubmit);
+        document.getElementById('clear-all-btn').addEventListener('click', clearAllExpenses); 
+        document.getElementById('category-filter').addEventListener('change', updateExpenseList);
+        document.getElementById('export-btn').addEventListener('click', exportToCSV);
+        
+        updateChart();
+        updateExpenseList();
+        updateTotal(); 
+    </script>
+
+</body>
+</html>
